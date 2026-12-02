@@ -92,7 +92,8 @@
     };
     var map = L.map(el, mapOpts).setView(o.center, o.zoom);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: "&copy; OpenStreetMap"
+    subdomains: "abcd", maxZoom: 20,
+    attribution: "&copy; OpenStreetMap &copy; CARTO"
     }).addTo(map);
 
     var state = { incidents: [], category: "all", timeOfDay: null, heat: o.heat, markers: o.markers, mode: null, pts: [] };
@@ -124,7 +125,8 @@
       if (state.heat) {
         heatLayer = L.heatLayer(list.map(function (i) {
           return [i.latitude, i.longitude, (WEIGHTS[i.crime_type] || 1) / 3];
-        }), { radius: 35, blur: 30, maxZoom: 15 }).addTo(map);
+        }), { radius: 38, blur: 32, maxZoom: 15, minOpacity: 0.35,
+  gradient: { 0.25: "#1f8f6f", 0.55: "#e0a12d", 0.85: "#d6453f" } }).addTo(map);
       }
       if (state.markers) {
         list.forEach(function (i) {
@@ -245,10 +247,15 @@
         scored.sort(function (x, y) { return x.score - y.score || x.rt.distance - y.rt.distance; });
         routeLayer.clearLayers();
         scored.slice(1).forEach(function (s) {
-          L.polyline(s.pts, { color: "#999", weight: 4, opacity: 0.7 }).addTo(routeLayer);
+          L.polyline(s.pts, { color: "#9aa8a3", weight: 5, opacity: 0.85,
+            lineCap: "round", lineJoin: "round", dashArray: "1 9" }).addTo(routeLayer);
         });
         var best = scored[0];
-        L.polyline(best.pts, { color: "#10302b", weight: 5, dashArray: "8 8" }).addTo(routeLayer);
+
+        L.polyline(best.pts, { color: "#fff", weight: 12, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+        L.polyline(best.pts, { color: "#1f8f6f", weight: 7, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+        L.polyline(best.pts, { color: "#fff", weight: 2, dashArray: "2 12", lineCap: "round",
+          className: "sz-route-flow" }).addTo(routeLayer);
         map.fitBounds(L.latLngBounds(best.pts), { padding: [40, 40] });
         var res = {
           score: best.score, level: levelOf(best.score),

@@ -4,3 +4,5 @@
 .sz-risk-low { color: #1f9d73; }
 .sz-risk-moderate { color: #d99a1f; }
 .sz-risk-high { color: #d64545; }
+.sz-route-flow { animation: sz-flow 1.1s linear infinite; }
+@keyframes sz-flow { to { stroke-dashoffset: -28; } }
