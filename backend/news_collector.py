@@ -22,16 +22,14 @@ from html.parser import HTMLParser
 from ai_parser import parse_news_text
 from db import get_conn, init_db, insert_incident, is_duplicate
 
-UA = "SafeZoneStudentProject/1.0 (навчальний проєкт)"
+UA = "SafeZoneStudentProject/1.0"
 
 # (назва видання, адреса RSS).
 # dailylviv.com/rss підтверджено на сайті видання. Інші адреси ПЕРЕВІР у браузері: відкрий і подивись,
 # чи з'явився XML зі списком новин. Якщо ні: знайди значок RSS внизу сайту й встав його адресу.
 FEEDS = [
     ("DailyLviv", "https://dailylviv.com/rss"),
-    # ("LVIV.MEDIA", "https://lviv.media/feed/"),
-    # ("Твоє місто", "https://tvoemisto.tv/rss/"),
-    # ("ZAXID.NET", "https://zaxid.net/rss/"),
+    ("ZAXID.NET", "https://zaxid.net/rss/"),
 ]
 
 # корені слів, щоб ловити різні відмінки: "пограбували", "пограбування", "пограбовано"
