@@ -7,6 +7,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="map/map.css">
+  <link rel="stylesheet" href="ui.css">
 </head>
 <body>
 
@@ -25,31 +26,41 @@
         <div class="options" data-group>
           <button class="option is-selected">
             <strong>Купівля житла</strong>
-            <span>Ризики району за 12 місяців</span>
+            <span>Уся статистика району за весь період, без прив'язки до часу доби</span>
           </button>
           <button class="option">
             <strong>Туристичний маршрут</strong>
-            <span>Безпечний шлях між точками</span>
+            <span>Крадіжки й грабежі на шляху між точками</span>
           </button>
           <button class="option">
             <strong>Прогулянка містом</strong>
-            <span>Ризики за часом доби</span>
+            <span>Вуличні ризики в обраний час доби</span>
           </button>
         </div>
 
-        <p class="label">Коли ви плануєте бути там?</p>
-        <div class="chips" data-group>
-          <button class="chip">Ранок</button>
-          <button class="chip">День</button>
-          <button class="chip is-selected">Вечір</button>
-          <button class="chip">Ніч</button>
+        <div id="time-block">
+          <p class="label">Коли ви плануєте бути там?</p>
+          <div class="chips" data-group>
+            <button class="chip">Ранок</button>
+            <button class="chip">День</button>
+            <button class="chip is-selected">Вечір</button>
+            <button class="chip">Ніч</button>
+            <button class="chip">Будь-коли</button>
+          </div>
+        </div>
+
+        <p class="label">За який період показувати події?</p>
+        <div class="chips chips--period" id="period-chips" data-group>
+          <button class="chip is-selected" data-period="all">Усі роки</button>
+          <button class="chip" data-period="3y">Останні 3 роки</button>
+          <button class="chip" data-period="1y">Останні 12 міс.</button>
+          <button class="chip" data-period="year" id="chip-year">Цей рік</button>
         </div>
 
         <button class="btn btn--primary btn--bottom" data-goto="screen-map">Показати мою карту</button>
       </div>
 
       <div class="map-box">
-        
         <div id="map-preview" class="map-box__map"></div>
         <ul class="legend">
           <li class="legend__low">Низький</li>
@@ -64,17 +75,56 @@
   <section class="screen" id="screen-map">
     <div class="map-screen">
       <aside class="sidebar">
-        <div class="logo">СічTech</div>
-        <input class="search" type="search" placeholder="Адреса або район" aria-label="Пошук">
+        <div class="sidebar__top">
+          <div class="logo">СічTech</div>
+          <button class="btn btn--ghost" data-goto="screen-situation">← На головну</button>
+        </div>
+
+        <div class="field">
+          <input class="search" id="search" type="search" placeholder="Адреса, ЖК або район" autocomplete="off" aria-label="Пошук">
+          <ul class="suggest" id="suggest-search" hidden></ul>
+        </div>
 
         <div class="chips chips--wrap">
           <span class="tag tag--dark">Прогулянка містом</span>
-          <span class="tag">Вечір</span>
+          <span class="tag" id="tag-time">Вечір</span>
         </div>
 
-        <p class="sidebar__title">Місця поруч</p>
-        <div class="streets" id="streets" data-group>
-          <p class="muted">Завантажуємо дані…</p>
+        <label class="period-row">Період
+          <select id="period-select" class="select">
+            <option value="all">Усі роки</option>
+            <option value="3y">Останні 3 роки</option>
+            <option value="1y">Останні 12 місяців</option>
+            <option value="year" id="opt-year">Цей рік</option>
+          </select>
+        </label>
+
+        <!-- Повзунок часу доби (не показується для купівлі житла) -->
+        <div class="timebar" id="timebar">
+          <div class="timebar__head"><span>Час доби на карті</span><strong id="timebar-value">Весь день</strong></div>
+          <input type="range" id="time-range" min="0" max="4" step="1" value="0" aria-label="Час доби">
+          <div class="timebar__labels"><span>Весь день</span><span>Ранок</span><span>День</span><span>Вечір</span><span>Ніч</span></div>
+        </div>
+
+        <div class="tabs" id="tabs">
+          <button class="is-selected" data-tab="places">Місця поруч</button>
+          <button data-tab="districts">Райони</button>
+        </div>
+
+        <div id="tab-places">
+          <div class="streets" id="streets">
+            <p class="muted">Завантажуємо дані…</p>
+          </div>
+        </div>
+        <div id="tab-districts" hidden>
+          <div id="districts"></div>
+        </div>
+
+        <div class="layers">
+          <p class="sidebar__title">Шари карти</p>
+          <label class="layer"><input type="checkbox" id="lay-heat" checked> Тепловий шар</label>
+          <label class="layer"><input type="checkbox" id="lay-points" checked> Точки подій</label>
+          <label class="layer"><input type="checkbox" id="lay-safe"> Безпечні місця: поліція, лікарні, аптеки 24/7</label>
         </div>
 
         <ul class="legend legend--plain">
@@ -87,6 +137,72 @@
       <div class="map-full">
         <div id="map" class="map-full__map"></div>
 
+        <button class="locate-btn" id="btn-locate" aria-label="Де я" title="Де я">◎</button>
+        <button class="sos-btn" id="btn-sos" aria-label="SOS" title="SOS і поділитися позицією">SOS</button>
+
+        <!-- Побудова маршруту: звідки / куди -->
+        <aside class="route-panel" id="route-panel" hidden>
+          <div class="route-panel__head">
+            <strong>Безпечний маршрут</strong>
+            <button class="icon-btn" id="rp-close" aria-label="Закрити">✕</button>
+          </div>
+
+          <div class="route-fields">
+            <div class="route-field">
+              <span class="route-field__dot route-field__dot--from">A</span>
+              <div class="field">
+                <input class="route-input" id="rp-from" placeholder="Звідки? Адреса або «моє місце»" autocomplete="off">
+                <ul class="suggest" id="suggest-from" hidden></ul>
+              </div>
+              <button class="icon-btn" id="rp-from-me" title="Моє місцезнаходження" aria-label="Моє місцезнаходження">◎</button>
+              <button class="icon-btn" id="rp-from-pick" title="Вибрати на карті" aria-label="Вибрати на карті">📍</button>
+            </div>
+            <button class="icon-btn route-swap" id="rp-swap" title="Поміняти місцями" aria-label="Поміняти місцями">⇅</button>
+            <div class="route-field">
+              <span class="route-field__dot route-field__dot--to">B</span>
+              <div class="field">
+                <input class="route-input" id="rp-to" placeholder="Куди? Адреса або місце" autocomplete="off">
+                <ul class="suggest" id="suggest-to" hidden></ul>
+              </div>
+              <button class="icon-btn" id="rp-to-pick" title="Вибрати на карті" aria-label="Вибрати на карті">📍</button>
+            </div>
+          </div>
+
+          <div class="modes" id="rp-modes">
+            <button data-mode="foot" class="is-selected">🚶 Пішки</button>
+            <button data-mode="bike">🚲 Велосипед</button>
+            <button data-mode="car">🚗 Авто</button>
+          </div>
+
+          <p class="route-hint" id="rp-hint"></p>
+          <button class="btn btn--primary btn--wide" id="rp-build">Побудувати маршрут</button>
+
+          <div class="route-list" id="rp-list"></div>
+          <div class="route-threats" id="rp-threats"></div>
+          <div class="route-actions" id="rp-actions" hidden>
+            <button class="btn btn--primary" id="rp-start">Почати</button>
+            <button class="btn btn--outline" id="rp-transit">Транспорт</button>
+            <button class="btn btn--outline" id="rp-share">Поділитися</button>
+          </div>
+        </aside>
+
+        <!-- Навігація -->
+        <div class="nav-top" id="nav-top" hidden>
+          <div class="nav-top__text" id="nav-text">Рухайтесь за маршрутом</div>
+          <div class="nav-top__dist" id="nav-dist"></div>
+        </div>
+        <div class="nav-bottom" id="nav-bottom" hidden>
+          <div class="nav-bottom__info">
+            <strong id="nav-eta">—</strong>
+            <span id="nav-rest"></span>
+          </div>
+          <div class="nav-bottom__btns">
+            <button class="btn btn--outline" id="nav-sim">Демо</button>
+            <button class="btn btn--danger" id="nav-stop">Завершити</button>
+          </div>
+        </div>
+
+        <!-- Картка місця -->
         <article class="popup">
           <div class="popup__top">
             <span class="badge badge--medium" id="popup-badge">Помірний ризик</span>
@@ -94,11 +210,41 @@
           </div>
           <h2 id="popup-title">Оберіть місце на карті</h2>
           <p class="muted" id="popup-text">Клікніть на карті або на місце зліва, щоб побачити рівень ризику.</p>
+          <ul class="popup__list" id="popup-list"></ul>
           <div class="popup__buttons">
             <button class="btn btn--primary" data-goto="screen-details">Детальніше</button>
             <button class="btn btn--outline" id="btn-route">Безпечний маршрут</button>
           </div>
         </article>
+
+        <!-- Картка події -->
+        <article class="incident-card" id="incident-card" hidden>
+          <div class="incident-card__top">
+            <span class="badge" id="ic-type">Подія</span>
+            <button class="icon-btn" id="ic-close" aria-label="Закрити">✕</button>
+          </div>
+          <h2 id="ic-title">Подія</h2>
+          <dl class="incident-meta">
+            <div><dt>Коли</dt><dd id="ic-when">—</dd></div>
+            <div><dt>Де</dt><dd id="ic-where">—</dd></div>
+          </dl>
+          <p class="incident-card__text" id="ic-text"></p>
+          <p class="note" id="ic-note"></p>
+          <a class="btn btn--primary btn--wide btn--link" id="ic-source" href="#" target="_blank" rel="noopener noreferrer">Читати джерело</a>
+        </article>
+
+        <!-- SOS / поділитися -->
+        <div class="sos" id="sos" hidden>
+          <div class="sos__box">
+            <h2>Безпека</h2>
+            <p class="muted" id="sos-pos">Позицію ще не визначено.</p>
+            <a class="btn btn--danger btn--wide btn--link" href="tel:112">Подзвонити 112</a>
+            <button class="btn btn--primary btn--wide" id="sos-share-pos">Поділитися моєю позицією</button>
+            <button class="btn btn--outline btn--wide" id="sos-share-route">Поділитися маршрутом</button>
+            <p class="note">Посилання статичне: воно показує місце на момент надсилання й не стежить за вами в реальному часі.</p>
+            <button class="btn btn--ghost" id="sos-close">Закрити</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -107,7 +253,10 @@
   <section class="screen" id="screen-details">
     <header class="header">
       <div class="logo">СічTech</div>
-      <button class="btn btn--ghost" data-goto="screen-map">← До карти</button>
+      <div class="header__buttons">
+        <button class="btn btn--ghost" data-goto="screen-map">← До карти</button>
+        <button class="btn btn--ghost" data-goto="screen-situation">На головну</button>
+      </div>
     </header>
 
     <div class="details">
@@ -128,6 +277,11 @@
           <div class="panel">
             <h2>Що саме трапляється</h2>
             <div id="bars"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Події поруч</h2>
+            <div id="details-events"></div>
           </div>
         </div>
 

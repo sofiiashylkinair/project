@@ -1,72 +1,58 @@
 """SafeZone backend: FastAPI + SQLite.
-Запуск (з папки backend, з активним venv):  uvicorn main:app --reload
+Запуск (з папки backend, з активним venv):  uvicorn main:app --reload      або просто:  python main.py
 Документація API:  http://127.0.0.1:8000/docs
 """
-import json
+import asyncio
 import math
-import sqlite3
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+try:  # ключі й налаштування з файлу backend/.env (його немає в git)
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).parent / ".env")
+except ImportError:
+    pass
+
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+import news_collector
 from ai_parser import parse_news_text
-
-BASE_DIR = Path(__file__).parent
-DB_PATH = BASE_DIR / "database.db"
-SEED_PATH = BASE_DIR / "incidents.json"
+from db import get_conn, init_db, insert_incident, is_duplicate
 
 WEIGHTS = {"violent": 3, "robbery": 2, "burglary": 2, "theft": 1}
 CATEGORIES = {"tourist", "real_estate"}
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")  # якщо задано, /parse-news і /collect вимагають заголовок X-Admin-Token
 
 
-def get_conn():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+def require_admin(token: Optional[str]):
+    """Ендпоінти, що витрачають ліміт ШІ, не мають бути відкритими для всього інтернету."""
+    if ADMIN_TOKEN and token != ADMIN_TOKEN:
+        raise HTTPException(401, "Потрібен X-Admin-Token")
 
 
-def insert_incident(conn, d):
-    cur = conn.execute(
-        """INSERT INTO incidents
-           (latitude, longitude, category, crime_type, description, date, time_of_day, source, approx)
-           VALUES (?,?,?,?,?,?,?,?,?)""",
-        (d["latitude"], d["longitude"], d["category"], d.get("crime_type", "theft"),
-         d["description"], d.get("date"), d.get("time_of_day"),
-         d.get("source", "official"), d.get("approx", 0)),
-    )
-    return cur.lastrowid
-
-
-def init_db():
-    with get_conn() as conn:
-        conn.execute(
-            """CREATE TABLE IF NOT EXISTS incidents (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                latitude REAL NOT NULL,
-                longitude REAL NOT NULL,
-                category TEXT NOT NULL CHECK (category IN ('tourist','real_estate')),
-                crime_type TEXT NOT NULL DEFAULT 'theft',
-                description TEXT NOT NULL,
-                date TEXT,
-                time_of_day TEXT,
-                source TEXT NOT NULL DEFAULT 'official',
-                approx INTEGER NOT NULL DEFAULT 0
-            )"""
-        )
-        count = conn.execute("SELECT COUNT(*) FROM incidents").fetchone()[0]
-        if count == 0 and SEED_PATH.exists():
-            for item in json.loads(SEED_PATH.read_text(encoding="utf-8")):
-                insert_incident(conn, item)
+async def auto_collect():
+    """Фоновий збір новин кожні COLLECT_EVERY_MIN хвилин (вмикається змінною AUTO_COLLECT=1)."""
+    minutes = int(os.getenv("COLLECT_EVERY_MIN", "30"))
+    while True:
+        try:
+            stats = await asyncio.to_thread(news_collector.run_once)
+            print("[збирач новин]", stats)
+        except Exception as e:
+            print("[збирач новин] помилка:", e)
+        await asyncio.sleep(minutes * 60)
 
 
 @asynccontextmanager
 async def lifespan(app):
     init_db()
+    task = asyncio.create_task(auto_collect()) if os.getenv("AUTO_COLLECT") == "1" else None
     yield
+    if task:
+        task.cancel()
 
 
 app = FastAPI(title="SafeZone API", lifespan=lifespan)
@@ -153,17 +139,35 @@ def add_incident(body: IncidentIn):
 
 class NewsIn(BaseModel):
     text: str
+    url: Optional[str] = None          # посилання на новину (з'явиться на карті як джерело)
+    source_name: Optional[str] = None  # назва видання
+    published: Optional[str] = None    # дата публікації YYYY-MM-DD
 
 
 @app.post("/parse-news")
-def parse_news(body: NewsIn):
+def parse_news(body: NewsIn, x_admin_token: Optional[str] = Header(None)):
     """ШІ-парсер: текст новини -> новий інцидент на карті."""
+    require_admin(x_admin_token)
     try:
-        data = parse_news_text(body.text)
+        data = parse_news_text(body.text, url=body.url, source_name=body.source_name, published=body.published)
     except Exception as e:  # немає ключа, мережа, помилка моделі
         raise HTTPException(502, f"Помилка ШІ-парсера: {e}")
     if not data:
         return {"saved": False, "reason": "не злочин у Львові або адресу не знайдено"}
     with get_conn() as conn:
+        if is_duplicate(conn, data):
+            return {"saved": False, "reason": "така подія вже є в базі"}
         data["id"] = insert_incident(conn, data)
     return {"saved": True, "incident": data}
+
+
+@app.post("/collect")
+async def collect(x_admin_token: Optional[str] = Header(None)):
+    """Запустити збір новин зараз (RSS -> ключові слова -> ШІ -> база)."""
+    require_admin(x_admin_token)
+    return await asyncio.to_thread(news_collector.run_once)
+
+
+if __name__ == "__main__":  # дозволяє запускати просто: python main.py
+    import uvicorn
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
