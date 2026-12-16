@@ -199,6 +199,7 @@ function showCard(name, risk, ll) {
     li.append(b);
     list.append(li);
   });
+  setMobilePanelCollapsed($('popup-badge').closest('.popup'), true);
 }
 $('popup-list').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -242,6 +243,7 @@ function showIncident(info) {
     if (info.source_name) $('ic-note').textContent += ' Джерело: ' + info.source_name + ' (посилання немає).';
   }
   $('incident-card').hidden = false;
+  setMobilePanelCollapsed($('incident-card'), true);
   document.querySelector('.map-full').classList.add('has-incident');
 }
 function hideIncident() {
@@ -436,11 +438,34 @@ $('btn-locate').addEventListener('click', () => {
 
 // ---------- Панелі: none | route | nav ----------
 const mapFull = document.querySelector('.map-full');
+function isMobileMap() {
+  return window.matchMedia('(max-width: 768px)').matches;
+}
+function setMobilePanelCollapsed(panel, collapsed) {
+  if (!panel) return;
+  panel.classList.toggle('is-collapsed', isMobileMap() && collapsed);
+}
+function toggleMobilePanel(panel) {
+  if (!isMobileMap()) return;
+  panel.classList.toggle('is-collapsed');
+}
+document.querySelector('.popup')?.addEventListener('click', (event) => {
+  if (event.target.closest('.popup__buttons')) return;
+  toggleMobilePanel(event.currentTarget);
+});
+$('incident-card').addEventListener('click', (event) => {
+  if (event.target.closest('.incident-card__top')) toggleMobilePanel($('incident-card'));
+});
+$('route-panel').querySelector('.route-panel__head').addEventListener('click', (event) => {
+  if (!event.target.closest('#rp-close')) toggleMobilePanel($('route-panel'));
+});
+
 function setUi(name) {
   $('route-panel').hidden = name !== 'route';
   $('nav-top').hidden = name !== 'nav';
   $('nav-bottom').hidden = name !== 'nav';
   mapFull.classList.toggle('has-route', name !== 'none');
+  if (name === 'route') setMobilePanelCollapsed($('route-panel'), true);
 }
 
 // ---------- Маршрут: звідки / куди ----------
