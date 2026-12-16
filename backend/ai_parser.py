@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")  # назву моделі перевір в AI Studio
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3-flash-preview").strip()  # назву моделі перевір в AI Studio
 CRIME_TYPES = {"violent", "robbery", "burglary", "theft"}
 TITLES = {"violent": "Напад / насильство", "robbery": "Грабіж / розбій", "burglary": "Квартирна крадіжка", "theft": "Крадіжка"}
 
@@ -42,10 +42,11 @@ def _request(url, payload=None, headers=None):
 
 
 def call_gemini(text):
-    key = os.getenv("GEMINI_API_KEY")
+    key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not key:
         raise RuntimeError("Не задано GEMINI_API_KEY")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+    model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"    
     prompt = PROMPT.format(today=date.today().isoformat())
     body = {
         "contents": [{"parts": [{"text": prompt + text}]}],

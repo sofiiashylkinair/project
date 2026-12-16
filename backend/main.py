@@ -12,7 +12,7 @@ from typing import Optional
 
 try:  # ключі й налаштування з файлу backend/.env (його немає в git)
     from dotenv import load_dotenv
-    load_dotenv(Path(__file__).parent / ".env")
+    load_dotenv(Path(__file__).parent / ".env", override=True)
 except ImportError:
     pass
 
