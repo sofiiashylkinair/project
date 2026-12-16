@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>СічTech — карта персоналізованої безпеки</title>
+  <title>СічTech</title>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="map/map.css">
@@ -15,7 +15,12 @@
   <section class="screen is-active" id="screen-situation">
     <header class="header">
       <div class="logo">СічTech</div>
-      <p class="header__text">Карта персоналізованої безпеки міста</p>
+      <div class="header__right">
+        <div class="plan-switch" role="group" aria-label="Вибір версії">
+          <button type="button" class="plan-switch__btn is-active" data-plan="free">Безкоштовна версія</button>
+          <button type="button" class="plan-switch__btn" data-plan="pro">Pro версія</button>
+        </div>
+      </div>
     </header>
 
     <div class="split">
@@ -78,6 +83,11 @@
         <div class="sidebar__top">
           <div class="logo">СічTech</div>
           <button class="btn btn--ghost" data-goto="screen-situation">← На головну</button>
+        </div>
+
+        <div class="plan-switch plan-switch--full" role="group" aria-label="Вибір версії">
+          <button type="button" class="plan-switch__btn is-active" data-plan="free">Безкоштовна версія</button>
+          <button type="button" class="plan-switch__btn" data-plan="pro">Pro версія</button>
         </div>
 
         <div class="field">
@@ -254,6 +264,10 @@
     <header class="header">
       <div class="logo">СічTech</div>
       <div class="header__buttons">
+        <div class="plan-switch" role="group" aria-label="Вибір версії">
+          <button type="button" class="plan-switch__btn is-active" data-plan="free">Безкоштовна версія</button>
+          <button type="button" class="plan-switch__btn" data-plan="pro">Pro версія</button>
+        </div>
         <button class="btn btn--ghost" data-goto="screen-map">← До карти</button>
         <button class="btn btn--ghost" data-goto="screen-situation">На головну</button>
       </div>
@@ -294,6 +308,47 @@
       </div>
     </div>
   </section>
+
+  <!-- ===== Вікно підписки (Paywall) ===== -->
+  <div class="paywall" id="paywall" hidden role="dialog" aria-modal="true" aria-labelledby="pw-title">
+    <div class="paywall__backdrop" data-pw-close></div>
+    <div class="paywall__box">
+      <button type="button" class="icon-btn paywall__close" data-pw-close aria-label="Закрити">✕</button>
+
+      <div class="paywall__head">
+        <span class="paywall__badge">СічTech Pro</span>
+        <h2 id="pw-title">Ви хочете купити Pro версію?</h2>
+        <p class="muted" id="pw-reason">Відкрийте повний доступ до всіх інструментів безпеки міста без обмежень.</p>
+      </div>
+
+      <div class="pw-features">
+        <p class="pw-features__title">Що входить у Pro версію:</p>
+        <ul class="pw-list">
+          <li><strong>Уся історія інцидентів</strong> — статистика за 3 роки та весь період спостережень</li>
+          <li><strong>Безпечні місця на карті</strong> — відділки поліції, лікарні та цілодобові аптеки 24/7</li>
+          <li><strong>Розширені безпечні маршрути</strong> — порівняння альтернативних шляхів та аналіз загроз</li>
+          <li><strong>Детальна аналітика районів</strong> — повна розбивка ризиків за часом доби й типами подій</li>
+        </ul>
+      </div>
+
+      <div class="paywall__billing" id="pw-billing">
+        <button type="button" class="pw-bill is-selected" data-price="149 ₴">
+          <span class="pw-bill__name">На місяць</span>
+          <strong>149 ₴ <span>/ міс.</span></strong>
+        </button>
+        <button type="button" class="pw-bill" data-price="1 190 ₴">
+          <span class="pw-bill__save">Вигідніше на 33%</span>
+          <span class="pw-bill__name">На рік</span>
+          <strong>1 190 ₴ <span>/ рік</span></strong>
+        </button>
+      </div>
+
+      <div class="paywall__actions">
+        <button type="button" class="btn btn--pay btn--wide" id="pw-activate">Оплатити 149 ₴</button>
+        <button type="button" class="btn btn--ghost btn--wide" data-pw-close>Залишитись на безкоштовній версії</button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status"></div>
 

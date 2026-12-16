@@ -5,6 +5,7 @@
 import asyncio
 import math
 import os
+from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -100,16 +101,64 @@ def list_incidents(
 
 
 @app.get("/risk")
-def risk(lat: float, lon: float, radius_m: int = 500, category: Optional[str] = None):
+def risk(
+    lat: float,
+    lon: float,
+    radius_m: int = 500,
+    category: Optional[str] = None,
+    time_of_day: Optional[str] = None,
+    period: Optional[str] = None,
+):
     """Рівень ризику навколо точки: для сторінки вулиці та перевірки адреси."""
-    items = list_incidents(category=category)
+    if category == "walk":
+        items = list_incidents()
+        items = [i for i in items if i.get("crime_type") in {"violent", "robbery", "theft", "accident"}]
+    else:
+        items = list_incidents(category=category)
+    if time_of_day:
+        items = [i for i in items if i.get("time_of_day") in (None, time_of_day)]
+
+    now = datetime.now()
+    if period in {"1y", "3y", "year"}:
+        period_items = []
+        for item in items:
+            date_text = item.get("date")
+            if not date_text:
+                continue
+            try:
+                item_date = datetime.strptime(str(date_text)[:10], "%Y-%m-%d")
+            except ValueError:
+                continue
+            if period == "1y" and item_date >= now - timedelta(days=365):
+                period_items.append(item)
+            elif period == "3y" and item_date >= now - timedelta(days=365 * 3):
+                period_items.append(item)
+            elif period == "year" and item_date.year == now.year:
+                period_items.append(item)
+        items = period_items
+
     near = [i for i in items if haversine_m(lat, lon, i["latitude"], i["longitude"]) <= radius_m]
     score = sum(WEIGHTS.get(i["crime_type"], 1) for i in near)
     by_type = {}
+    by_time = {"morning": 0, "day": 0, "evening": 0, "night": 0}
+    unknown_time = 0
     for i in near:
         by_type[i["crime_type"]] = by_type.get(i["crime_type"], 0) + 1
+        time_key = i.get("time_of_day")
+        if time_key in by_time:
+            by_time[time_key] += WEIGHTS.get(i["crime_type"], 1)
+        else:
+            unknown_time += 1
     level = "low" if score <= 2 else "moderate" if score <= 6 else "high"
-    return {"level": level, "score": score, "count": len(near), "by_type": by_type, "radius_m": radius_m}
+    return {
+        "level": level,
+        "score": score,
+        "count": len(near),
+        "by_type": by_type,
+        "by_time": by_time,
+        "unknown_time": unknown_time,
+        "radius_m": radius_m,
+    }
 
 
 class IncidentIn(BaseModel):

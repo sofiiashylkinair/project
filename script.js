@@ -743,7 +743,27 @@ function initPreviewMap() {
 }
 
 // ---------- Екран 3: деталі ----------
-function fillDetails() {
+async function fetchRisk(lat, lon, radius, category, timeOfDay, period) {
+  const params = new URLSearchParams({
+    lat: String(lat),
+    lon: String(lon),
+    radius_m: String(radius)
+  });
+  if (category) params.set('category', category);
+  if (timeOfDay) params.set('time_of_day', timeOfDay);
+  if (period) params.set('period', period);
+
+  const timeout = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(5000)
+    : undefined;
+  const response = await fetch(`${local ? 'http://127.0.0.1:8000' : ''}/risk?${params}`, {
+    signal: timeout
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function fillDetails() {
   const c = currentChoice();
   let p = lastPoint;
   if (!p) {
@@ -753,8 +773,34 @@ function fillDetails() {
   if (!p) return;
 
   const [lat, lon] = p.ll;
-  const r = szMap.riskAt(lat, lon);
-  const rt = szMap.riskAt(lat, lon, undefined, true);
+  let r = szMap.riskAt(lat, lon);
+  let rt = szMap.riskAt(lat, lon, undefined, true);
+  const category = c.profile || null;
+  const period = c.period || $('period-select').value || 'all';
+
+  try {
+    const [apiRisk, apiRiskAllTimes] = await Promise.all([
+      fetchRisk(lat, lon, r.radius, category, c.profile === 'real_estate' ? null : c.timeOfDay, period),
+      fetchRisk(lat, lon, r.radius, category, null, period)
+    ]);
+    r = {
+      ...r,
+      level: apiRisk.level,
+      score: apiRisk.score,
+      count: apiRisk.count,
+      byType: apiRisk.by_type || {},
+      radius: apiRisk.radius_m || r.radius
+    };
+    rt = {
+      ...rt,
+      count: apiRiskAllTimes.count,
+      byTime: apiRiskAllTimes.by_time || rt.byTime,
+      unknownTime: apiRiskAllTimes.unknown_time ?? rt.unknownTime,
+      radius: apiRiskAllTimes.radius_m || rt.radius
+    };
+  } catch (error) {
+    showToast('Локальний резерв: backend /risk недоступний', 3000);
+  }
   const PERIODS = { all: 'усі роки', '3y': 'останні 3 роки', '1y': 'останні 12 місяців', year: 'цей рік' };
   const forText = (c.situation || '').toLowerCase() + (c.profile !== 'real_estate' && c.time ? ', ' + c.time.toLowerCase() : '') +
     ', ' + (PERIODS[$('period-select').value] || 'усі роки');
@@ -846,11 +892,131 @@ $('btn-route-details').addEventListener('click', () => {
   location.hash = 'screen-map';
 });
 
+// ---------- Безкоштовна / Pro версія та вікно підписки ----------
+let isPro = localStorage.getItem('sich_pro') === '1';
+
+const DEFAULT_PW_REASON =
+  'Відкрийте повний доступ до всіх інструментів безпеки міста без обмежень.';
+
+function openPaywall(reason) {
+  $('pw-reason').textContent = reason || DEFAULT_PW_REASON;
+  $('paywall').hidden = false;
+}
+
+function closePaywall() {
+  $('paywall').hidden = true;
+}
+
+function applyPlanUi() {
+  document.body.classList.toggle('is-pro', isPro);
+  document.querySelectorAll('.plan-switch__btn').forEach((btn) => {
+    btn.classList.toggle('is-active', (btn.dataset.plan === 'pro') === isPro);
+  });
+
+  // Позначаємо платні опції бейджем PRO у безкоштовній версії
+  document.querySelectorAll('#period-chips [data-period="all"], #period-chips [data-period="3y"]').forEach((el) => {
+    el.classList.toggle('pro-lock', !isPro);
+  });
+  const safeLabel = $('lay-safe')?.closest('.layer');
+  if (safeLabel) safeLabel.classList.toggle('pro-lock', !isPro);
+
+  // Якщо увімкнено безкоштовну версію — скидаємо Pro-фільтри на базові
+  if (!isPro) {
+    const activePeriod = document.querySelector('#period-chips .chip.is-selected')?.dataset.period;
+    if (activePeriod === 'all' || activePeriod === '3y') {
+      document.querySelectorAll('#period-chips .chip').forEach((c) => c.classList.remove('is-selected'));
+      $('chip-year').classList.add('is-selected');
+      syncSituationUi();
+    }
+    if ($('period-select').value === 'all' || $('period-select').value === '3y') {
+      $('period-select').value = 'year';
+      if (szMap) {
+        szMap.setPeriod('year');
+        renderStreets();
+      }
+    }
+    if ($('lay-safe').checked) {
+      $('lay-safe').checked = false;
+      if (szMap) szMap.setSafe(false).catch(() => {});
+    }
+  }
+}
+
+function setPlan(pro) {
+  isPro = Boolean(pro);
+  localStorage.setItem('sich_pro', isPro ? '1' : '0');
+  applyPlanUi();
+  showToast(isPro ? 'Pro версію активовано!' : 'Увімкнено безкоштовну версію');
+}
+
+// Натискання на кнопки "Безкоштовна версія" / "Pro версія"
+document.querySelectorAll('.plan-switch__btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const wantPro = btn.dataset.plan === 'pro';
+    if (wantPro && !isPro) {
+      openPaywall();
+    } else if (!wantPro && isPro) {
+      setPlan(false);
+    }
+  });
+});
+
+// Закриття вікна підписки
+document.querySelectorAll('[data-pw-close]').forEach((el) => {
+  el.addEventListener('click', closePaywall);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('paywall').hidden) closePaywall();
+});
+
+// Перемикання тарифу (місяць / рік) та оновлення тексту на кнопці оплати
+document.querySelectorAll('#pw-billing .pw-bill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#pw-billing .pw-bill').forEach((b) => b.classList.remove('is-selected'));
+    btn.classList.add('is-selected');
+    $('pw-activate').textContent = `Оплатити ${btn.dataset.price}`;
+  });
+});
+
+// Кнопка "Оплатити"
+$('pw-activate').addEventListener('click', () => {
+  closePaywall();
+  setPlan(true);
+});
+
+// Обмеження Pro-функцій у безкоштовній версії
+$('period-chips').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip');
+  if (!chip || isPro) return;
+  if (chip.dataset.period === 'all' || chip.dataset.period === '3y') {
+    e.stopImmediatePropagation();
+    openPaywall('Архів інцидентів за 3 роки та весь період доступний у Pro версії.');
+  }
+}, true);
+
+$('period-select').addEventListener('change', (e) => {
+  if (!isPro && (e.target.value === 'all' || e.target.value === '3y')) {
+    e.stopImmediatePropagation();
+    e.target.value = 'year';
+    openPaywall('Повна історія подій відкривається у Pro версії.');
+  }
+}, true);
+
+$('lay-safe').addEventListener('change', (e) => {
+  if (!isPro && e.target.checked) {
+    e.stopImmediatePropagation();
+    e.target.checked = false;
+    openPaywall('Шар «Безпечні місця» (поліція, лікарні, аптеки 24/7) доступний у Pro версії.');
+  }
+}, true);
+
 // ---------- Старт ----------
 const THIS_YEAR = new Date().getFullYear();
 $('chip-year').textContent = `${THIS_YEAR} рік`;
 $('opt-year').textContent = `Цей рік (${THIS_YEAR})`;
 
+applyPlanUi();
 syncSituationUi();
 showScreen(location.hash.slice(1));
 initPreviewMap();
