@@ -318,3 +318,76 @@ button { cursor: pointer; }
 /* порожній стан списку вулиць */
 .streets .muted { margin: 0; font-size: 14px; }
 
+/* ---------- Маршрути й навігація ---------- */
+[hidden] { display: none !important; }
+.map-full.has-route .popup { display: none; }
+.btn--danger { border: 0; background: var(--red); color: var(--white); }
+
+.locate-btn {
+  position: absolute; top: 20px; right: 20px; z-index: 1001;
+  width: 48px; height: 48px; border: 0; border-radius: 50%;
+  background: var(--white); color: #1a73e8; font-size: 26px;
+  box-shadow: 0 2px 10px rgba(16, 48, 43, 0.25);
+}
+
+.route-panel {
+  position: absolute; top: 20px; left: 20px; z-index: 1001;
+  width: 380px; max-height: calc(100% - 40px); overflow: auto;
+  padding: 18px; border-radius: 18px; background: var(--white);
+  box-shadow: 0 8px 30px rgba(16, 48, 43, 0.2);
+}
+.route-panel__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 18px; }
+.icon-btn { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--bg); color: var(--ink); }
+
+.modes { display: flex; gap: 8px; margin-bottom: 14px; }
+.modes button {
+  flex: 1; height: 40px; border: 1px solid var(--line); border-radius: 20px;
+  background: var(--white); color: var(--ink); font-size: 13px;
+}
+.modes button.is-selected { border-color: var(--ink); background: var(--ink); color: var(--white); font-weight: 700; }
+
+.route-list { display: grid; gap: 10px; }
+.route-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  border: 1px solid var(--line-soft); border-radius: 12px; background: var(--white);
+  color: var(--ink); text-align: left;
+}
+.route-card.is-selected { border: 2px solid var(--ink); }
+.route-card__main { display: flex; align-items: baseline; justify-content: space-between; }
+.route-card__main strong { font-size: 22px; }
+.route-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.route-card__meta .muted { margin: 0; }
+.route-tag { padding: 4px 10px; border-radius: 12px; background: var(--green-light); font-size: 12px; font-weight: 700; }
+
+.route-threats { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+.route-threats p { margin: 0 0 6px; }
+.route-threats b { color: var(--ink); }
+
+.route-actions { display: flex; gap: 10px; margin-top: 16px; }
+.route-actions .btn { flex: 1; height: 48px; }
+
+.nav-top {
+  position: absolute; top: 20px; left: 20px; z-index: 1001;
+  width: min(460px, calc(100% - 100px)); padding: 16px 20px;
+  border-radius: 16px; background: var(--ink); color: var(--white);
+  box-shadow: 0 8px 30px rgba(16, 48, 43, 0.3);
+}
+.nav-top__text { font-size: 22px; font-weight: 800; line-height: 1.25; }
+.nav-top__dist { margin-top: 4px; font-size: 15px; opacity: 0.85; }
+
+.nav-bottom {
+  position: absolute; bottom: 24px; left: 50%; z-index: 1001; transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  width: min(560px, calc(100% - 32px)); padding: 14px 18px;
+  border-radius: 18px; background: var(--white); box-shadow: 0 8px 30px rgba(16, 48, 43, 0.25);
+}
+.nav-bottom__info { display: flex; flex-direction: column; }
+.nav-bottom__info strong { font-size: 24px; color: var(--green); }
+.nav-bottom__info span { color: var(--muted); font-size: 13px; }
+.nav-bottom__btns { display: flex; gap: 8px; }
+.nav-bottom__btns .btn { height: 44px; font-size: 14px; }
+
+@media (max-width: 900px) {
+  .route-panel { top: auto; right: 12px; bottom: 12px; left: 12px; width: auto; max-height: 62%; }
+  .nav-top { left: 12px; width: calc(100% - 84px); }
+}
